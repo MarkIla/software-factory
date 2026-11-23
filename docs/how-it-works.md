@@ -166,7 +166,7 @@ tickets with your own ticket skill instead, the skill attaches them to the
 plan (`fx plan SLUG --link`).
 
 A brief started from a ticket files onto it. With one story, the reviewed spec
-is attached to the ticket and the ticket gets the queue label. With several,
+is attached to the ticket and the ticket is queued. With several,
 the ticket becomes the epic and every story is filed under it; the queue holds
 an epic like that and never builds it itself.
 
@@ -180,8 +180,8 @@ out too big still get the planner inside the run, as an epic.
 Every job ends as a ready merge request for you to merge, a question waiting
 on a person, or a rejection.
 
-1. **Queue.** `fx queue` reads your queue (Jira JQL, labelled GitHub issues or
-   local spec files), starts new jobs up to `concurrency`, and holds the rest.
+1. **Queue.** `fx queue` reads your queue (the Jira tickets you queued, labelled
+   GitHub issues or local spec files), starts new jobs up to `concurrency`, and holds the rest.
    `fx create` copies the ticket into `issue.md` as quoted data and pre-picks
    the repo from components or labels.
 2. **Intake** writes `intake.md`: accept, ask the reporter, or reject; then
@@ -228,7 +228,7 @@ and GitHub issues, and never touch Jira.
 
 | | Work profile | Personal profile |
 | --- | --- | --- |
-| Queue | Jira tickets your JQL selects | `factory/queue/SPEC-n.md` files and labelled GitHub issues |
+| Queue | Jira tickets you queued, kept in a local list; no labels are written to your tickets | `factory/queue/SPEC-n.md` files and labelled GitHub issues |
 | Ticket reads | Jira reader agent, through the Atlassian MCP | Files and `gh` |
 | Ticket writes | Wait in the outbox for your approval | Immediate |
 | Merge requests | GitLab draft MRs | GitHub draft pull requests |
@@ -312,7 +312,8 @@ Valhalla workspace, and `/factory:run` turns it on or off when you ask
 Six layers stand between a ticket and your main branch, and each catches what
 the one before might miss.
 
-1. **Trust boundary.** Only your JQL, queue label or local queue selects work.
+1. **Trust boundary.** Only tickets you queue through the factory (within your
+   Jira scope), labelled GitHub issues or local spec files become work.
 2. **Quoted ticket text.** The ticket reaches agents only as data between
    random markers.
 3. **Guard hook on every factory agent.** It is a plugin hook that leaves your

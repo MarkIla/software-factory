@@ -76,7 +76,10 @@ sleep. Your context has to last the whole run, so keep messages short and
 never paste agent output, ticket text or file contents into the conversation.
 
 `/factory:run KEY`: if `fx status KEY` shows a job, step it; otherwise
-`fx create KEY` and step it. Finish with Ending a run for that key.
+`fx create KEY` and step it. If create says the ticket isn't queued, the user
+naming it is their go-ahead: run `fx release KEY` (it may need a Jira sync
+first), then create again. If release says it waits for approval, get that
+approval as in Ending a run, step 2. Finish with Ending a run for that key.
 
 ## Jira sync (work projects)
 
@@ -152,6 +155,7 @@ which job they mean, ask.
 | drops a job | `fx reject KEY <<'EOF'` + reason + `EOF` |
 | asks for new work | suggest `/factory:vision` to shape it into a reviewed spec; for a one-liner, `fx file --title "<short imperative title>" <<'EOF'` + description + `EOF`, then `fx queue` |
 | releases held tickets | `fx release KEY …`, then `fx queue` |
+| holds a ticket or takes it off the queue | `fx hold KEY …` |
 | wants to see or approve Jira writes | Ending a run, step 2 |
 | asks about documentation | `fx docs`; publishing is `/factory:docs` |
 | turns the skills library on or off, updates it, or asks what's installed | `fx skills on`, `fx skills off`, `fx skills sync --update`, `fx skills catalog` |

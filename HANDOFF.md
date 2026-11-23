@@ -6,11 +6,12 @@ empty.
 
 ## Where things stand
 
-- **Version 2.2.0** is in this repo (`MarkIla/software-factory`): the plugin,
+- **Version 2.3.0** is in this repo (`MarkIla/software-factory`): the plugin,
   the central plan step, the Jira bridge and outbox, the docs pipeline, and
   the docs in `docs/`. 2.2.0 adds `/factory:vision KEY`: a brief that starts
   from an existing ticket (`fx ticket`) and files onto it. Every skill now
-  runs fx itself and ends with a **Next** step for the owner.
+  runs fx itself and ends with a **Next** step for the owner. 2.3.0 makes the
+  work queue local: no labels on Jira tickets, `jira.jql` is only the scope.
 - **First dry run done (20 November):** the owner ran the sandbox end to end
   on the `personal` profile (vision, plan, run, merged pull request) and
   reports it worked as expected.
@@ -30,7 +31,7 @@ empty.
 
 ## Verified so far
 
-- 88 unit tests pass on macOS (Python 3.13); `claude plugin validate` passes for the plugin and the
+- 95 unit tests pass on macOS (Python 3.13); `claude plugin validate` passes for the plugin and the
   marketplace.
 - `claude plugin install` from a local marketplace works; `fx` and `fx-guard`
   run on the Mac.
@@ -59,7 +60,10 @@ real Jira or GitLab yet. Check these first, in this order:
    MR, notes, ready, merge detection.
 6. **The docs writer and `/factory:docs`** with the real `atlassian-work`
    skill.
-7. **`/factory:vision KEY`** with a real Jira ticket (the reader trip from
+7. **The local Jira queue** in the owner's PTB project: the scope check's
+   reader trip (`scope-KEY` search) with `project = PTB AND assignee =
+   currentUser()`, and a full run that posts no labels.
+8. **`/factory:vision KEY`** with a real Jira ticket (the reader trip from
    `fx ticket`) and a GitHub issue, then filing onto it: one story (spec
    attached, queue label approved) and several (ticket as the epic).
 
@@ -67,7 +71,7 @@ real Jira or GitLab yet. Check these first, in this order:
 
 - The Jira status names: "In Progress" for started and "In Review" for ready
   are assumed in the `work` profile (`jira.transitions`).
-- The Jira project key, JQL and Confluence space for `~/Documents/ssp`
+- The Jira project key, scope (`jira.jql`, now only which tickets may be queued) and Confluence space for `~/Documents/ssp`
   (`/factory:setup` asks).
 - Whether to set `outputs.ticket_skill` to a ticket-creation skill.
 - A licence for the repo (only needed if it goes public).

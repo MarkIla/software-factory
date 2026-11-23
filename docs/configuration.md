@@ -37,7 +37,8 @@ built into `fx` (`DEFAULTS` in `plugins/factory/bin/fx`).
 | `base_branch` | `main` | The branch merge requests target |
 | `remote` | `origin` | The git remote fx pushes to |
 | `jira.url` | | Your site, such as `https://acme.atlassian.net`, for links |
-| `jira.jql` | | Which tickets may become jobs: the factory's trust boundary |
+| `jira.queue` | `jql` (`local` in `work`) | `local`: the queue is `factory/queue/jira.json`, filled only when you queue a ticket through the factory, and no labels are ever written to Jira. `jql`: the tickets `jira.jql` matches are the queue, and a label queues or holds them |
+| `jira.jql` | | With `local`: which tickets may be queued, such as `project = PTB AND assignee = currentUser()`; empty accepts any. With `jql`: the build queue itself, so it usually includes the queue label and `statusCategory != Done` |
 | `jira.approve_writes` | `false` (`true` in `work`) | Every Jira write waits in the outbox for your approval |
 | `jira.mcp_ttl_sec` | `300` | How long the Jira reader's answers are reused |
 | `jira.transitions` | all `null` | Workflow status names for `started`, `ready` and `merged`; `null` skips the move |

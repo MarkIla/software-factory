@@ -165,6 +165,8 @@ class TestMcpBridge(FactoryCase):
         cfg = json.loads((self.root / "factory/config.json").read_text())
         cfg["tracker"] = "jira-mcp"
         cfg["jira"]["url"] = "https://acme.atlassian.net"
+        cfg["jira"]["queue"] = "jql"
+        cfg["jira"]["jql"] = "project = ABC AND labels = factory AND statusCategory != Done"
         (self.root / "factory/config.json").write_text(json.dumps(cfg))
         self.bridge = self.root / "factory/bridge"
         self.p1 = mock.patch.object(fx, "make_tracker", fx.make_tracker)

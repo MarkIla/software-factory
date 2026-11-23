@@ -27,7 +27,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 MARK = "[factory]"
 
 RUNNING = ("intake", "plan", "spec", "build", "gate", "review", "docs")
@@ -127,7 +127,8 @@ DEFAULTS = {
     "repos": {},
     "repo_label_prefix": "fx-repo-",
     "jira": {
-        "url": "", "deployment": "cloud", "email": "", "jql": "", "approve_writes": False, "mcp_ttl_sec": 300,
+        "url": "", "deployment": "cloud", "email": "", "jql": "", "queue": "jql", "approve_writes": False,
+        "mcp_ttl_sec": 300,
         "transitions": {"started": None, "ready": None, "merged": None},
         "create": {"project": "", "issue_type": "Story"},
         "children": {"issue_type": "Story", "link": "parent", "fallback_link": "Relates"},
@@ -172,7 +173,8 @@ PROFILES = {
         "jira": {
             "url": "https://YOUR-SITE.atlassian.net",
             "deployment": "cloud",
-            "jql": "project = ABC AND labels = factory AND statusCategory != Done",
+            "queue": "local",
+            "jql": "project = ABC",
             "approve_writes": True,
             "transitions": {"started": "In Progress", "ready": "In Review", "merged": None},
             "create": {"project": "ABC", "issue_type": "Story"},
@@ -478,6 +480,10 @@ class JiraTracker:
 
     def in_queue(self, key):
         return bool(self.search(f"({self._jql()}) AND key = {key}", ("summary",)))
+
+    def in_jql(self, jql, key):
+        hits = self.search(f"({jql}) AND key = {key}", ("summary",))
+        return {"title": hits[0]["fields"].get("summary", "")} if hits else None
 
     def issue(self, key):
         f = self.api("GET", f"/rest/api/2/issue/{key}", query={
@@ -868,6 +874,11 @@ class JiraMcpTracker:
     def in_queue(self, key):
         return any(i["key"] == key for i in self.queue())
 
+    def in_jql(self, jql, key):
+        d = self._get(f"scope-{key}", {"kind": "search", "jql": f"({jql}) AND key = {key}"})
+        hit = next((i for i in d.get("issues", []) if i.get("key") == key), None)
+        return {"title": hit.get("title", "")} if hit else None
+
     def issue(self, key):
         d = self._get(f"issue-{key}", {"kind": "issue", "key": key})
         out = {"key": key, "title": "", "body": "", "type": "", "status": "", "labels": [], "components": [],
@@ -961,6 +972,99 @@ class Outboxed:
         args = {"title": title, "body": body, "labels": list(labels), "parent": parent,
                 "project": project or c.get("project"), "issue_type": issue_type or c.get("issue_type", "Story")}
         return Pending(self.outbox.add(None, "create", args, self.auto, on_done, f"create '{title}'"))
+
+
+class LocalJiraQueue:
+    """Jira tickets queued in a local list (factory/queue/jira.json) instead of by a label. The factory
+    never writes labels to Jira in this mode: queueing and holding change the local list, status labels
+    are skipped, and its own labels are stripped from new tickets. jira.jql, when set, only limits which
+    tickets may be queued. Everything else passes through to the wrapped tracker."""
+
+    def __init__(self, inner, cfg, home):
+        self.inner, self.cfg = inner, cfg
+        self.path = Path(home) / "factory" / "queue" / "jira.json"
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def _load(self):
+        return json.loads(self.path.read_text()) if self.path.exists() else {}
+
+    def _save(self, data):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(data, indent=2) + "\n")
+
+    def entry(self, key):
+        return self._load().get(key)
+
+    def queue(self):
+        return [{"key": k, "title": v.get("title", "")} for k, v in self._load().items()]
+
+    def in_queue(self, key):
+        return key in self._load()
+
+    def enqueue(self, key, repo=None, title="", check=True):
+        data = self._load()
+        if key in data:
+            return
+        jql = (self.cfg["jira"].get("jql") or "").strip()
+        if check and jql:
+            hit = base_tracker(self.inner).in_jql(jql, key)
+            if hit is None:
+                raise FxError(f"{key} is outside the factory's Jira scope (jira.jql: {jql}); refusing to queue it")
+            title = title or hit.get("title", "")
+        data[key] = {"title": title, "queued_at": now()}
+        if repo:
+            data[key]["repo"] = repo
+        self._save(data)
+
+    def dequeue(self, key):
+        data = self._load()
+        if data.pop(key, None) is not None:
+            self._save(data)
+
+    def labels(self, key, add=(), remove=()):
+        q = self.cfg["labels"]["queue"]
+        if q in remove:
+            self.dequeue(key)
+        if q in add:
+            self.enqueue(key)
+
+    def _split(self, labels):
+        q, prefix = self.cfg["labels"]["queue"], self.cfg["repo_label_prefix"]
+        repo = next((lb[len(prefix):] for lb in labels if lb.startswith(prefix)), None)
+        return q in labels, repo
+
+    def create(self, title, body, labels, parent=None, project=None, issue_type=None, on_done=None):
+        queued, repo = self._split(list(labels))
+        hook = {"queue": queued, "repo": repo, "title": title}
+        if isinstance(self.inner, Outboxed):
+            res = self.inner.create(title, body, [], parent, project, issue_type,
+                                    on_done=dict(on_done or {}, local_queue=hook))
+        else:
+            res = self.inner.create(title, body, [], parent=parent, project=project, issue_type=issue_type)
+        if not isinstance(res, Pending) and queued:
+            self.enqueue(res, repo, title, check=False)
+        return res
+
+
+def base_tracker(t):
+    while isinstance(t, (Outboxed, LocalJiraQueue)):
+        t = t.inner
+    return t
+
+
+def outboxed(t):
+    """The Outboxed layer of a tracker, if its writes wait in the outbox."""
+    while isinstance(t, (Outboxed, LocalJiraQueue)):
+        if isinstance(t, Outboxed):
+            return t
+        t = t.inner
+    return None
+
+
+def local_queue(t):
+    return t if isinstance(t, LocalJiraQueue) else None
 
 
 class Unavailable:
@@ -1180,6 +1284,8 @@ def _one_tracker(cfg, root, home, kind):
         raise FxError(f"unknown tracker '{kind}' (jira, jira-mcp, github, local)")
     if t.kind == "jira" and (cfg["jira"].get("approve_writes") or kind == "jira-mcp"):
         t = Outboxed(t, Outbox(home), auto=not cfg["jira"].get("approve_writes"))
+    if t.kind == "jira" and cfg["jira"].get("queue", "jql") == "local":
+        t = LocalJiraQueue(t, cfg, home)
     return t
 
 
@@ -1452,6 +1558,9 @@ class Fx:
         return []
 
     def cleanup(self, job):
+        lq = self.soft("local queue", lambda: local_queue(self.tk(job["key"])))
+        if lq:
+            lq.dequeue(job["key"])
         if self.cfg.get("cleanup_worktrees") and job.get("worktree") and Path(job["worktree"]).exists():
             self.soft("worktree cleanup", lambda: git("worktree", "remove", job["worktree"], cwd=self.repo_dir(job)))
 
@@ -1565,7 +1674,7 @@ class Fx:
         else:
             extra = [f"Next: {next_}" if next_ else "", blockers or "", " · ".join(e for e in (evidence or []) if e)]
             body = f"{MARK} {text}" + "".join(f"\n\n{x}" for x in extra if x)
-        if isinstance(t, Outboxed):
+        if outboxed(t):
             res = self.soft("tracker comment", lambda: t.comment(key, body, on_done=on_done))
         else:
             res = self.soft("tracker comment", lambda: t.comment(key, body))
@@ -1640,7 +1749,7 @@ class Fx:
         if (self.jd(key) / "job.json").exists():
             raise FxError(f"{key}: job already exists (stage {self.load(key)['stage']})")
         if not self.tk(key).in_queue(key):
-            raise FxError(f"{key} is not in the factory queue (labels/JQL); refusing")
+            raise FxError(f"{key} is not in the factory queue; queue it first (fx release {key})")
         if self.free_slots() <= 0:
             raise FxError(f"no free slot (concurrency {self.cfg['concurrency']})")
         seq = max([j.get("seq", 0) for j in self.all_jobs()] + [0]) + 1
@@ -1650,7 +1759,8 @@ class Fx:
                "port": ports["base"] + ports["step"] * seq, "created_at": now(), "history": [],
                "models": {"intake": self.cfg["models"]["intake"]}}
         issue = self.write_issue(job)
-        job["repo"] = self.match_repo(issue)
+        lq = local_queue(self.tk(key))
+        job["repo"] = ((lq.entry(key) or {}).get("repo") if lq else None) or self.match_repo(issue)
         approved = self.factory / "specs" / f"{key}.md"
         if approved.exists():
             shutil.copy(approved, self.jd(key) / "spec.md")
@@ -2300,8 +2410,8 @@ class Fx:
         if not text.strip():
             raise FxError("the answer is empty")
         t = self.tk(key)
-        if isinstance(t, Outboxed):
-            t.outbox.add(key, "comment", {"body": text.strip()}, True, None, "your answer: " + first_line(text))
+        if outboxed(t):
+            outboxed(t).outbox.add(key, "comment", {"body": text.strip()}, True, None, "your answer: " + first_line(text))
             return self.flush()
         t.comment(key, text.strip())
         return []
@@ -2323,7 +2433,7 @@ class Fx:
         self.cleanup(job)
 
     def tcreate(self, t, title, body, labels, parent=None, project=None, issue_type=None, on_done=None):
-        if isinstance(t, Outboxed):
+        if isinstance(t, (Outboxed, LocalJiraQueue)):
             return t.create(title, body, labels, parent, project, issue_type, on_done=on_done)
         return t.create(title, body, labels, parent=parent, project=project, issue_type=issue_type)
 
@@ -2452,8 +2562,8 @@ class Fx:
             self.tk(key).labels(key, add=[self.cfg["labels"]["queue"]])
         print(f"adopted {key}" + (" · spec registered" if spec else "") + (f" · after {', '.join(deps)}" if deps else "")
               + (" · epic docs plan saved" if docs_plan else "")
-              + (" · queued" + (" (label waits for approval: fx outbox)"
-                                if isinstance(self.tk(key), Outboxed) else "") if queue else ""))
+              + (" · queued" + (" locally" if local_queue(self.tk(key)) else " (label waits for approval: fx outbox)"
+                                if outboxed(self.tk(key)) else "") if queue else ""))
 
     def ticket(self, key, slug=None):
         """Copy an existing ticket into a /factory:vision brief (ticket.md, quoted as data) and tie the
@@ -2492,8 +2602,19 @@ class Fx:
                 raise FxError(f"'{key}' is not an issue key")
             t = self.tk(key)
             t.labels(key, add=[self.cfg["labels"]["queue"]])
-            print(f"released {key}" + (": waits for approval (fx outbox)" if isinstance(t, Outboxed)
+            print(f"released {key}" + (": waits for approval (fx outbox)" if outboxed(t) and not local_queue(t)
                                        else ": the next /factory:run picks it up"))
+
+    def hold(self, keys):
+        for key in keys:
+            if not KEY_RE.match(key):
+                raise FxError(f"'{key}' is not an issue key")
+            t = self.tk(key)
+            t.labels(key, remove=[self.cfg["labels"]["queue"]])
+            job = self.jd(key) / "job.json"
+            print(f"held {key}" + (": waits for approval (fx outbox)" if outboxed(t) and not local_queue(t) else "")
+                  + (f" · it already has a job ({self.load(key)['stage']}); fx reject {key} drops that"
+                     if job.exists() and self.load(key)["stage"] not in TERMINAL else ""))
 
     # -- the central plan: a /factory:vision brief's whole build, planned once before anything is filed
     def brief_dir(self, slug):
@@ -2689,11 +2810,11 @@ class Fx:
             if not st["to"] and isinstance(self.tracker, MultiTracker):
                 st["to"] = self.tk(ticket).kind
             if len(stories) == 1:
+                if not st["hold"]:
+                    self.tk(ticket).labels(ticket, add=[self.cfg["labels"]["queue"]])
                 keys["0"] = ticket
                 self.register_spec(ticket, stories[0]["spec"].read_text() if stories[0]["spec"] else None)
                 self.save_plan_state(d, st)
-                if not st["hold"]:
-                    self.tk(ticket).labels(ticket, add=[self.cfg["labels"]["queue"]])
                 self.say(f"plan {slug}: spec attached to {ticket}"
                          + (" (held: fx release when it should be built)" if st["hold"] else ""))
             else:
@@ -2808,6 +2929,9 @@ class Fx:
             if rec["status"] != "done" or not cb:
                 continue
             result = rec.get("result") or {}
+            hook, created = cb.get("local_queue"), result.get("created_key")
+            if hook and created and hook.get("queue") and local_queue(self.tk(created)):
+                self.tk(created).enqueue(created, hook.get("repo"), hook.get("title", ""), check=False)
             if cb.get("type") == "asked" and (self.jd(cb["job"]) / "job.json").exists():
                 job = self.load(cb["job"])
                 job["asked_at"] = result.get("created") or rec.get("done_at") or now()
@@ -2848,7 +2972,7 @@ class Fx:
             if rec["status"] not in ("approved", "sent"):
                 continue
             t = self.tk(rec["key"]) if rec["key"] else self.jira_tracker()
-            inner = t.inner if isinstance(t, Outboxed) else t
+            inner = base_tracker(t)
             if getattr(inner, "transport", "rest") == "mcp":
                 (bridge / "approved").mkdir(parents=True, exist_ok=True)
                 (bridge / "approved" / f"{rec['id']}.json").write_text(json.dumps(
@@ -3485,9 +3609,16 @@ def doctor(fx, run_checks=False):
             if isinstance(one, Unavailable):
                 row(False, f"tracker {one.kind}", one.error + " (drop it from `tracker` if this project doesn't use it)")
                 continue
-            inner = one.inner if isinstance(one, Outboxed) else one
+            inner = base_tracker(one)
+            lq = local_queue(one)
+            if lq:
+                jql = (cfg["jira"].get("jql") or "").strip()
+                row(True, "queue jira (local)", f"{len(lq.queue())} ticket(s) queued in factory/queue/jira.json; "
+                    "no labels are written to Jira" + (f" · scope: {jql}" if jql else
+                                                         " · no scope: any ticket you queue is accepted"))
             if getattr(inner, "transport", "") == "mcp":
-                inner._jql()
+                if not lq:
+                    inner._jql()
                 seen = mcp_configured(fx.root)
                 row(True, "tracker jira (Atlassian MCP)",
                     "reads by the tracker-read agent, writes by tracker-write after approval"
@@ -3498,7 +3629,7 @@ def doctor(fx, run_checks=False):
                 continue
             row(True, f"tracker {inner.kind}", f"as {inner.me()}")
             row(True, f"queue {inner.kind}", f"{len(inner.queue())} issue(s) waiting")
-        if isinstance(t, Outboxed) or (isinstance(t, MultiTracker) and any(isinstance(x, Outboxed) for x in t.ts)):
+        if outboxed(t) or (isinstance(t, MultiTracker) and any(outboxed(x) for x in t.ts)):
             ops = Outbox(fx.root).all()
             row(True, "outbox", f"{sum(1 for o in ops if o['status'] == 'pending')} pending approval · "
                                 f"{sum(1 for o in ops if o['status'] == 'failed')} failed"
@@ -3623,7 +3754,9 @@ def main(argv=None):
     p = sub.add_parser("ticket", help="copy an existing ticket into a /factory:vision brief")
     p.add_argument("key")
     p.add_argument("--brief", help="the brief's name (factory/briefs/<name>); default: the key in lowercase")
-    p = sub.add_parser("release", help="add the queue label to held issues")
+    p = sub.add_parser("release", help="queue held issues (the queue label, or the local Jira queue)")
+    p.add_argument("keys", nargs="+")
+    p = sub.add_parser("hold", help="take issues off the queue")
     p.add_argument("keys", nargs="+")
     p = sub.add_parser("outbox", help="tracker writes waiting for approval")
     p.add_argument("action", nargs="?", default="list", choices=("list", "show", "approve", "reject", "retry", "flush"))
@@ -3701,6 +3834,8 @@ def main(argv=None):
                 out = fx.ticket(a.key, a.brief)
             elif a.cmd == "release":
                 fx.release(a.keys)
+            elif a.cmd == "hold":
+                fx.hold(a.keys)
             elif a.cmd == "outbox":
                 out = fx.outbox_cmd(a.action, a.ids)
             elif a.cmd == "docs":

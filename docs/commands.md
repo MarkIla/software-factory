@@ -51,7 +51,8 @@ it is on your PATH; elsewhere call it by path (the plugin's `bin/fx`), with
 | `fx ticket KEY [--brief NAME]` | Copies an existing ticket into a brief (`ticket.md`, quoted as data) and ties the brief to it, so `fx plan NAME --file` files onto that ticket. `/factory:vision KEY` runs it for you |
 | `fx file --title T [--spec FILE] [--to …] [--hold] [--repo R] [--parent KEY] [--issue-type TYPE] [--after KEY,KEY]` | Files one piece of work. With `--spec`, the reviewed spec rides along and the factory builds from it; without it, the description comes from stdin |
 | `fx adopt KEY [--spec FILE] [--queue] [--after KEY,KEY] [--docs-plan FILE --children KEY,KEY]` | Attaches an approved spec, dependencies or an epic's documentation plan to a ticket made elsewhere |
-| `fx release KEY …` | Adds the queue label to held tickets so the next run picks them up |
+| `fx release KEY …` | Queues held tickets so the next run picks them up: the local Jira queue, or the queue label |
+| `fx hold KEY …` | Takes tickets off the queue |
 
 ## fx: Jira approvals
 

@@ -12,6 +12,9 @@ Where the last session left off: `HANDOFF.md`.
 - The plugin guides the owner's workflow. The owner types slash commands and
   makes decisions; skills run every `fx` command, turn fx's hints into
   questions, and end with what comes next. Never ask the owner to run `fx`.
+- At work the build queue is local (`jira.queue: local`, the `work` default):
+  the factory never writes labels to the owner's Jira tickets. `jira.jql` is
+  only the scope of what may be queued.
 - Models: builder Sonnet; planner and spec-writer Opus; Jira reader and writer
   Haiku; reviewers scale with risk.
 - Work: Jira only through the Atlassian MCP (no API tokens on the machine),
@@ -54,11 +57,16 @@ Where the last session left off: `HANDOFF.md`.
   `ticket.md` (quoted as data) and records it in the brief's `plan.json`.
   `fx plan SLUG --file` then files onto it: one story attaches the spec, several
   make it the epic. The queue holds any key with `specs/<KEY>.epic.json`.
+- Local Jira queue: `LocalJiraQueue` wraps the Jira tracker (outside
+  `Outboxed`). Queue-label writes become `factory/queue/jira.json` changes,
+  other labels are dropped, creates lose the factory's labels and join the list
+  once they exist. Use `outboxed(t)`, `local_queue(t)` and `base_tracker(t)`,
+  never `isinstance(t, Outboxed)`.
 
 ## Commands
 
 ```
-cd plugins/factory && python3 -m unittest discover -s tests    # 88 tests, ~70 s on macOS
+cd plugins/factory && python3 -m unittest discover -s tests    # 95 tests, ~70 s on macOS
 claude plugin validate plugins/factory && claude plugin validate .
 ```
 

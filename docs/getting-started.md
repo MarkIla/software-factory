@@ -49,7 +49,10 @@ Setup looks at the repos, remotes and build files first, then asks only what
 it can't find out:
 
 - **Profile.** `work` uses Jira through the Atlassian MCP, GitLab, approvals
-  for every Jira write and your `gitlab-mr` and `atlassian-work` styles.
+  for every Jira write and your `gitlab-mr` and `atlassian-work` styles. Its
+  build queue is a local list of the tickets you queue, so the factory never
+  adds labels to your Jira tickets; setup asks only which tickets it may work
+  on, such as `project = PTB AND assignee = currentUser()`.
   `personal` uses local spec files and GitHub issues, and GitHub pull
   requests.
 - **Config.** It writes `factory/config.json` and fills in what it can ground:

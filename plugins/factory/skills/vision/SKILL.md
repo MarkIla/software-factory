@@ -240,14 +240,16 @@ that ticket, so don't ask where it goes. Ask only: queue it for the factory
 now, or hold it. Then:
 
 - **With a plan:** `fx plan <slug> --file` (add `--hold` to hold). One story:
-  fx attaches the spec to the ticket and adds the queue label. Several
+  fx attaches the spec to the ticket and queues it. Several
   stories: the ticket becomes the epic, and fx files every story under it.
   The factory never builds the epic itself.
 - **A single spec without a plan:**
   `fx adopt <KEY> --spec factory/briefs/<slug>/spec.md --queue` (drop
   `--queue` to hold).
-- At work, the queue label and any new stories are Jira writes that wait in
-  the outbox. Show them and get approval as in "Jira through fx" below.
+- At work, new stories are Jira creates that wait in the outbox. Show them
+  and get approval as in "Jira through fx" below. Queueing itself is local
+  (`jira.queue: local`) and writes nothing to Jira, unless the project uses a
+  label queue, where the label waits for approval too.
 
 Then write `PHASE: filed` and the keys into `brief.md`, and tell the user that
 `/factory:run` builds it.
@@ -282,11 +284,13 @@ stories. It records the epic's documentation plan for `/factory:docs`.
   blocked until they are.
 - **Jira through your ticket skill** (`outputs.ticket_skill` in
   `factory/config.json`): create the epic and stories with that skill, in the
-  plan's order, giving it each story's spec or description, the queue label
-  (`labels.queue`) unless they chose to hold, and the epic link. Then attach
-  them all to the plan: `fx plan <slug> --link epic=<KEY> --link 1=<KEY> --link 2=<KEY> …`
-  (story numbers as `fx plan` prints them). This registers the specs,
-  dependencies and documentation plan.
+  plan's order, giving it each story's spec or description and the epic
+  link (with a label queue, `jira.queue: jql`, also the queue label
+  `labels.queue` unless they chose to hold). Then attach them all to the plan:
+  `fx plan <slug> --link epic=<KEY> --link 1=<KEY> --link 2=<KEY> …` (story
+  numbers as `fx plan` prints them). This registers the specs, dependencies
+  and documentation plan. With the local queue, then queue the stories they
+  didn't hold: `fx release <KEY> …`.
 
 When `fx plan <slug>` says `NEXT done`, write the keys into `brief.md`
 (`KEYS:` and `PHASE: filed`) and tell the user which tickets are queued and

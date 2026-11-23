@@ -74,8 +74,16 @@ Edit only what you can ground; ask for the rest in one AskUserQuestion round.
 Work profile:
 - `tracker`: keep `jira-mcp`. No Jira token is needed.
 - `jira.url`: the Atlassian site (`https://<site>.atlassian.net`) for links.
-- `jira.jql`: the factory's trust boundary; only issues it matches can become
-  jobs. Usually `project = <KEY> AND labels = factory AND statusCategory != Done`.
+- `jira.queue`: keep `local`. The factory's queue is then a local list
+  (`factory/queue/jira.json`): tickets join it only when the user queues them
+  through the factory, and no labels are ever written to Jira. Use `jql` only
+  if the team wants a Jira label to drive the queue.
+- `jira.jql`: with the local queue, the scope: which tickets may be queued.
+  Take the user's filter as they give it (for example
+  `project = PTB AND assignee = currentUser()`); it needs no label or status
+  clause. Leave it empty to accept any ticket they queue. With `jql` as the
+  queue, it is the build queue itself: usually
+  `project = <KEY> AND labels = factory AND statusCategory != Done`.
 - `jira.create.project`, `jira.transitions` (the workflow's status names for
   started and ready, or null to skip).
 - `jira.approve_writes`: keep `true` (every Jira write waits for approval).
