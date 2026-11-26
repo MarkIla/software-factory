@@ -139,6 +139,7 @@ small docs change in the repo (personal projects).
 | --- | --- |
 | Turn an idea into work | `/factory:vision` |
 | Shape an existing ticket | `/factory:vision SSP-123` |
+| Build a Story through its subtasks | `/factory:vision STORY-KEY`: one spec and one merge request per subtask, and the Story is proposed for Done once they all merge |
 | Build what's queued | `/factory:run` |
 | Build one ticket | `/factory:run ABC-123` |
 | Close out merged work | Nothing: every `/factory:run` checks for merges first, so a run just for that isn't needed |

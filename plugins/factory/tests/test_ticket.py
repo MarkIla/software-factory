@@ -100,12 +100,13 @@ class TestFilingOntoTheTicket(PlanCase):
         main("plan", "audit-export", "--approve")
         rc, out, err = main("plan", "audit-export", "--file")
         self.assertEqual(rc, 0, err)
-        self.assertIn("ABC-30 is the epic", out)
+        self.assertIn("ABC-30 is the parent; its stories are filed under it", out)
         self.assertEqual([parent for _, parent in self.tracker.created], ["ABC-30"] * 3, "stories only, no new epic")
+        self.assertEqual(set(self.tracker.types.values()), {"Sub-task"}, "under a Story they are subtasks")
         epic = json.loads((self.root / "factory/specs/ABC-30.epic.json").read_text())
         self.assertEqual(len(epic["children"]), 3)
         queue = self.fx().queue()
-        self.assertIn("hold ABC-30 (epic: built through its stories)", queue)
+        self.assertIn("hold ABC-30 (parent: built through its child tickets)", queue)
         self.assertFalse(any(line.startswith("start ABC-30") for line in queue), queue)
 
     def test_a_ticket_with_a_live_job_is_refused(self):
@@ -149,13 +150,14 @@ class TestTicketThroughTheJiraBridge(FactoryCase):
         self.assertTrue(out.strip().startswith("NEXT sync"), out)
         self.assertIn("AGENT factory:tracker-read", out)
         reqs = json.loads((self.root / "factory/bridge/requests.json").read_text())
-        self.assertEqual(set(reqs), {"issue-ABC-7", "comments-ABC-7", "myself"})
+        self.assertEqual(set(reqs), {"issue-ABC-7", "comments-ABC-7", "myself", "children-ABC-7"})
         self.assertFalse((self.root / "factory/briefs/abc-7").exists(), "nothing written before the read")
         self.answer("issue-ABC-7", {"key": "ABC-7", "title": "Add subtract", "body": "Please add subtract",
                                     "type": "Story", "status": "To Do", "labels": [],
                                     "reporter_id": "acc-1", "reporter": "Pat"})
         self.answer("comments-ABC-7", {"comments": []})
         self.answer("myself", {"id": "acc-me"})
+        self.answer("children-ABC-7", {"issues": []})
         rc, out, err = main("ticket", "ABC-7")
         self.assertEqual(rc, 0, err)
         self.assertIn("Please add subtract", (self.root / "factory/briefs/abc-7/ticket.md").read_text())

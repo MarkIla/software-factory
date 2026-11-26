@@ -39,7 +39,8 @@ The prompt gives the bridge folder and the Jira site.
   `{"status": "<new status>"}`.
 - **create** (`args.title`, `body`, `labels`, `parent`, `project`,
   `issue_type`): create the issue in `project` with that summary, description,
-  type and labels, under `parent` when given. Result:
+  type and labels, under `parent` when given (a subtask type such as
+  `Sub-task` needs `parent`). Result:
   `{"created_key": "ABC-123"}`.
 
 Change nothing else: no assignees, fields, watchers or extra comments. The

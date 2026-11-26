@@ -133,7 +133,8 @@ documentation plan, before anything reaches the queue.
 **From an existing ticket:** `/factory:vision SSP-123` (or `GH-12`, `SPEC-3`)
 starts the brief from that ticket. `fx ticket` reads it through the project's
 tracker (at work, the Jira reader agent) and copies it into `ticket.md` as
-quoted data, with only the reporter's and your comments. The brief starts from
+quoted data, with only the reporter's and your comments, its story points and
+its subtasks. The brief starts from
 the ticket and moves straight to questions about its gaps. Filing then goes
 onto that ticket instead of a new one. The skill runs every `fx` command
 itself; you only make the decisions.
@@ -167,8 +168,35 @@ plan (`fx plan SLUG --link`).
 
 A brief started from a ticket files onto it. With one story, the reviewed spec
 is attached to the ticket and the ticket is queued. With several,
-the ticket becomes the epic and every story is filed under it; the queue holds
-an epic like that and never builds it itself.
+the ticket becomes the parent and every story is filed under it (as subtasks
+when the ticket is a Story); the queue holds a parent like that and never
+builds it itself.
+
+### A Story with subtasks
+
+If your team splits a Story into subtasks, the factory keeps that split.
+
+1. `/factory:vision PTB-10` reads the Story and its subtasks, with their
+   status and story points, into the brief. Subtasks that are done are left
+   out.
+2. Each open subtask gets its own reviewed spec, marked `TICKET: PTB-12`.
+   Work no subtask covers gets a spec too.
+3. The planner orders them. Filing attaches each spec to its existing
+   subtask and queues it; nothing new is created for those. Work without a
+   subtask is created as a new subtask of the Story, after your approval.
+4. `/factory:run` builds each subtask as its own job, one merge request each,
+   in the plan's order.
+5. Once every subtask has merged, the next run proposes closing the Story: an
+   Implementation update listing each subtask and its merge request, and the
+   move to `jira.transitions.parent_done` (`Done` in the `work` profile). Both
+   wait in the outbox for your approval. If the Story has open subtasks the
+   factory didn't build, such as a manual QA task, it only comments and
+   names them, and you close the Story yourself.
+
+Story points are read as the team's estimate. The factory never changes them.
+The same closing step applies to an epic the factory filed: once its stories
+merge, it proposes closing the epic. Parents filed before version 2.4.0 are
+left alone.
 
 A ticket filed from a reviewed spec skips the spec-writer: the factory builds
 from the approved copy in `factory/specs/<KEY>.md`, not from ticket text,

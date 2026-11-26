@@ -41,9 +41,10 @@ built into `fx` (`DEFAULTS` in `plugins/factory/bin/fx`).
 | `jira.jql` | | With `local`: which tickets may be queued, such as `project = PTB AND assignee = currentUser()`; empty accepts any. With `jql`: the build queue itself, so it usually includes the queue label and `statusCategory != Done` |
 | `jira.approve_writes` | `false` (`true` in `work`) | Every Jira write waits in the outbox for your approval |
 | `jira.mcp_ttl_sec` | `300` | How long the Jira reader's answers are reused |
-| `jira.transitions` | all `null` | Workflow status names for `started`, `ready` and `merged`; `null` skips the move |
+| `jira.transitions` | all `null` (`parent_done: "Done"` in `work`) | Workflow status names for `started`, `ready`, `merged` and `parent_done` (a Story or epic whose children have all merged); `null` skips the move |
 | `jira.create` | `{"project": "", "issue_type": "Story"}` | Where new stories go |
-| `jira.children` | `{"issue_type": "Story", "link": "parent", "fallback_link": "Relates"}` | How an epic's stories link to it; `"epic_link:customfield_…"` for older Jira |
+| `jira.children` | `{"issue_type": "Story", "subtask_type": "Sub-task", "link": "parent", "fallback_link": "Relates"}` | How an epic's stories link to it; `"epic_link:customfield_…"` for older Jira. New work under a Story is created as a subtask: the type its existing subtasks use, else `subtask_type` (`Subtask` on newer Jira Cloud) |
+| `jira.story_points_field` | empty | REST mode only: the story points field id, such as `customfield_10016`. The Jira reader agent finds it by name |
 | `jira.deployment`, `jira.email` | `cloud`, empty | REST mode only (`JIRA_EMAIL` and `JIRA_API_TOKEN` in the environment) |
 | `gitlab.url`, `gitlab.project` | read from the remote | Set them for self-hosted GitLab when the remote can't tell |
 | `gitlab.remove_source_branch` | `true` | Delete the branch when the MR merges |

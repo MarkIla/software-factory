@@ -95,6 +95,21 @@ work should start from, at any point before filing.
 6. Go straight to Phase 2: play the ticket back and ask about its gaps. The
    user can still add context in their own words.
 
+### A Story with subtasks
+
+When `fx ticket` prints a `subtasks:` line, the team has already split the
+work: `ticket.md` lists each subtask under `## Subtasks`, with its status and
+story points. Keep their split.
+
+- Play the subtasks back with the story: what each one delivers, and what
+  none of them covers. Ask whether that split still holds.
+- In Phase 3 each open subtask is one story. Write one story spec per open
+  subtask (`stories/NN-<slug>.md`) and put `TICKET: <subtask key>` under
+  `SPEC: READY`. Skip subtasks that are done. Work no subtask covers gets a
+  story spec without `TICKET:`; filing creates it as a new subtask.
+- Story points are the team's estimate. Mention a subtask whose points look
+  far off for its spec, but never change them.
+
 Always read tickets through `fx ticket`, not with Atlassian MCP tools or `gh`
 yourself: fx quotes the text as data, keeps only the reporter's and the
 operator's comments, and ties the brief to the ticket for filing.
@@ -145,6 +160,7 @@ skips its own spec stage:
 SPEC: READY
 SKILLS: none
 SOURCE: vision brief <slug>
+TICKET: none
 
 ## Summary
 ## Problem and users
@@ -159,6 +175,9 @@ SOURCE: vision brief <slug>
 
 What goes in each section:
 
+- **TICKET:** `none`, or the key of the existing subtask this story builds
+  (for example `PTB-12`). Only story specs of a brief tied to a ticket name
+  one.
 - **Summary:** three to five bullets.
 - **Behaviour:** what changes for users or callers, including edge cases and
   errors.
@@ -241,8 +260,11 @@ now, or hold it. Then:
 
 - **With a plan:** `fx plan <slug> --file` (add `--hold` to hold). One story:
   fx attaches the spec to the ticket and queues it. Several
-  stories: the ticket becomes the epic, and fx files every story under it.
-  The factory never builds the epic itself.
+  stories: the ticket becomes the parent, and fx files every story under it
+  (as subtasks when the ticket is a Story). Stories the plan maps to existing
+  subtasks are not created again: fx attaches each spec to its subtask and
+  queues it. The factory never builds the parent itself. Once every one of
+  its children has merged, `/factory:run` proposes closing it.
 - **A single spec without a plan:**
   `fx adopt <KEY> --spec factory/briefs/<slug>/spec.md --queue` (drop
   `--queue` to hold).

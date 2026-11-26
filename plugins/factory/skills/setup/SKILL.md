@@ -85,7 +85,11 @@ Work profile:
   queue, it is the build queue itself: usually
   `project = <KEY> AND labels = factory AND statusCategory != Done`.
 - `jira.create.project`, `jira.transitions` (the workflow's status names for
-  started and ready, or null to skip).
+  started and ready, and `parent_done` for a Story whose subtasks have all
+  merged; null skips a move).
+- `jira.children.subtask_type`: only if their Jira names the subtask type
+  something other than `Sub-task` (newer Jira Cloud uses `Subtask`). The
+  factory prefers the type a Story's existing subtasks already use.
 - `jira.approve_writes`: keep `true` (every Jira write waits for approval).
 - `forge`: `gitlab`; `gitlab.host` if self-hosted. GitLab uses `glab` when
   it is logged in, so check `glab auth status`.

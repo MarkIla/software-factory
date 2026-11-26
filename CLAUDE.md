@@ -57,6 +57,14 @@ Where the last session left off: `HANDOFF.md`.
   `ticket.md` (quoted as data) and records it in the brief's `plan.json`.
   `fx plan SLUG --file` then files onto it: one story attaches the spec, several
   make it the epic. The queue holds any key with `specs/<KEY>.epic.json`.
+- Stories with subtasks: `fx ticket` also reads the ticket's children
+  (`children()` on every tracker; bridge request kind `children`) into
+  `ticket.md` and `plan.json`. A plan story with `"ticket"` (or `TICKET:` in
+  its spec) reuses that subtask: spec attached, queued, nothing created. New
+  stories under a non-epic Jira ticket are created as subtasks.
+  `close_parents` (in `fx queue`) proposes the `parent_done` transition and a
+  summary comment once every child has merged, only for `epic.json` files
+  with `close_when_merged`.
 - Local Jira queue: `LocalJiraQueue` wraps the Jira tracker (outside
   `Outboxed`). Queue-label writes become `factory/queue/jira.json` changes,
   other labels are dropped, creates lose the factory's labels and join the list
@@ -66,7 +74,7 @@ Where the last session left off: `HANDOFF.md`.
 ## Commands
 
 ```
-cd plugins/factory && python3 -m unittest discover -s tests    # 95 tests, ~70 s on macOS
+cd plugins/factory && python3 -m unittest discover -s tests    # 109 tests, ~80 s on macOS
 claude plugin validate plugins/factory && claude plugin validate .
 ```
 

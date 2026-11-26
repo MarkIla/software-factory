@@ -33,7 +33,7 @@ it is on your PATH; elsewhere call it by path (the plugin's `bin/fx`), with
 
 | Command | What it does |
 | --- | --- |
-| `fx status [KEY]` | Lists jobs with stage, lane, risk, round and MR, or shows one job: its summary, why it stopped, recent history and the first line of each file it holds |
+| `fx status [KEY]` | Lists jobs with stage, lane, risk, round and MR, and parent tickets with how many children have merged; or shows one job: its summary, why it stopped, recent history and the first line of each file it holds |
 | `fx summary [KEY …]` | One line per job, for reports |
 | `fx queue` | Syncs with the tracker and prints what to do: `start`, `step`, `hold`, `blocked`, `wait`, `done` |
 | `fx doctor [--checks]` | Checks config, credentials, the plugin install and the trackers; `--checks` also runs the checks on the base branch |
@@ -46,9 +46,9 @@ it is on your PATH; elsewhere call it by path (the plugin's `bin/fx`), with
 | `fx plan SLUG` | Spawns the planner on the brief, or prints its plan: waves, collision warnings, documentation count |
 | `fx plan SLUG --approve` | Approves the plan as written |
 | `fx plan SLUG --redo` | Rejects the plan; your notes on stdin go to the planner |
-| `fx plan SLUG --file [--to local\|github\|jira] [--hold]` | Files the approved plan: the epic (held), then every story with its spec and dependencies. Run it again after approving queued Jira creates. A brief tied to a ticket files onto it: one story attaches its spec to the ticket, several are filed under the ticket as their epic |
+| `fx plan SLUG --file [--to local\|github\|jira] [--hold]` | Files the approved plan: the epic (held), then every story with its spec and dependencies. Run it again after approving queued Jira creates. A brief tied to a ticket files onto it: one story attaches its spec to the ticket, several are filed under the ticket as their parent (subtasks under a Story). A story with `"ticket"` in the plan (or `TICKET:` in its spec) is an existing subtask: its spec is attached and it is queued, nothing is created |
 | `fx plan SLUG --link N=KEY --link epic=KEY` | Attaches tickets you created elsewhere (for example with your ticket skill) to plan stories, numbered from 1 |
-| `fx ticket KEY [--brief NAME]` | Copies an existing ticket into a brief (`ticket.md`, quoted as data) and ties the brief to it, so `fx plan NAME --file` files onto that ticket. `/factory:vision KEY` runs it for you |
+| `fx ticket KEY [--brief NAME]` | Copies an existing ticket, its story points and its subtasks into a brief (`ticket.md`, quoted as data) and ties the brief to it, so `fx plan NAME --file` files onto that ticket. `/factory:vision KEY` runs it for you |
 | `fx file --title T [--spec FILE] [--to …] [--hold] [--repo R] [--parent KEY] [--issue-type TYPE] [--after KEY,KEY]` | Files one piece of work. With `--spec`, the reviewed spec rides along and the factory builds from it; without it, the description comes from stdin |
 | `fx adopt KEY [--spec FILE] [--queue] [--after KEY,KEY] [--docs-plan FILE --children KEY,KEY]` | Attaches an approved spec, dependencies or an epic's documentation plan to a ticket made elsewhere |
 | `fx release KEY …` | Queues held tickets so the next run picks them up: the local Jira queue, or the queue label |

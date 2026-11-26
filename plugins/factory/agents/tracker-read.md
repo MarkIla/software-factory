@@ -33,11 +33,19 @@ Account ids are the Atlassian `accountId`.
   every page (`nextPageToken`) until there are no more.
   `{"issues": [{"key": "ABC-1", "title": "<summary>"}]}`
 - **issue** (`key`): get the issue with fields summary, description,
-  issuetype, status, labels, components, priority, parent, reporter.
+  issuetype, status, labels, components, priority, parent, reporter, and its
+  story points if it has them (the field named Story Points or Story point
+  estimate; `null` when there is none).
   `{"key": "ABC-1", "title": "", "body": "<description>", "type": "Story",
   "status": "To Do", "labels": [], "components": [], "priority": "",
-  "parent": "<parent key or empty>", "reporter_id": "<accountId>",
+  "parent": "<parent key or empty>", "points": 5, "reporter_id": "<accountId>",
   "reporter": "<display name>"}`
+- **children** (`key`): the issue's subtasks and child issues: search with JQL
+  `parent = <key> ORDER BY created ASC`, fields summary, description, status,
+  issuetype and story points, following every page. `done` is true when the
+  status category is Done.
+  `{"issues": [{"key": "ABC-2", "title": "<summary>", "body": "<description>",
+  "status": "To Do", "type": "Sub-task", "done": false, "points": 2}]}`
 - **comments** (`key`): every comment on the issue, oldest first, all pages.
   `{"comments": [{"id": "10001", "author_id": "<accountId>",
   "author": "<display name>", "created": "<ISO timestamp>", "body": ""}]}`

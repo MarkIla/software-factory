@@ -52,6 +52,10 @@ Arguments: $ARGUMENTS
    - `start KEY …`: run `fx create KEY`, then **step** it.
    - `step KEY …`: **step** it.
    - `hold`, `blocked`, `wait`, `done`, `slots`, `outbox`: report only.
+     `done KEY parent …` means every child of a parent ticket (a Story's
+     subtasks, an epic's stories) has merged. Its closing comment and status
+     move wait for approval with the other Jira writes; when the line names
+     subtasks still open, the parent stays open for the user to close.
    - Any other line (for example a skills library re-sync notice): pass it on.
 2. **Step** a job: run `fx step KEY`. Lines before `NEXT` are status; pass
    them on as they are. Then do what the `NEXT` line says:
@@ -116,8 +120,8 @@ PROMPT Job: ABC-123. Job folder: … Round: 2. …
 1. Print `fx summary` with the keys this run touched.
 2. **Approvals.** Run `fx outbox`. If it lists `pending` ops, these are Jira
    writes the factory wants to make (status comments in the user's
-   Implementation update format, labels, transitions, new stories, questions
-   to reporters). Show them as one compact table: id, issue, op, summary.
+   Implementation update format, labels, transitions such as moving a
+   finished Story to Done, new stories or subtasks, questions to reporters). Show them as one compact table: id, issue, op, summary.
    Then ask with AskUserQuestion: approve all, choose which (follow up with a
    multi-select of the ops), or leave them pending. Use `fx outbox show ID`
    when the user wants the full text of one. Then run
@@ -146,7 +150,9 @@ which job they mean, ask.
 
 | The user… | Run |
 |---|---|
-| asks about status, cost, why something stopped | `fx status [KEY]`; read the job's files only to answer |
+| asks about status, cost, why something stopped | `fx status [KEY]`; read the job's files only to answer. It also lists parent tickets with how many children have merged |
+| asks what is queued | `fx status` for jobs, then `fx queue`: its `start`, `hold` and `blocked` lines are the tickets waiting. Report them; don't start anything unless asked |
+| wants a Story built through its subtasks | suggest `/factory:vision STORY-KEY`: it reads the subtasks, writes a spec for each and files them, one merge request per subtask |
 | gives feedback on a ready, needs-human or plan-review job | `fx feedback KEY <<'EOF'` + their words verbatim + `EOF`, then step it |
 | answers a reporter question (needs-info) | `fx answer KEY <<'EOF'` … `EOF` (it may print a writer spawn: run it), then step it |
 | approves an epic plan | `fx approve-plan KEY`; with Jira approvals on, the stories wait in the outbox: show them for approval now |

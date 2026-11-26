@@ -39,11 +39,18 @@ class FakeTracker:
     def __init__(self):
         self.issues, self.comments_, self.labels_ = {}, {}, {}
         self.transitions, self.created, self.next_id = [], [], 1000
+        self.types = {}
 
-    def add(self, key, title, body="", labels=("factory",), reporter="rep", components=()):
-        self.issues[key] = {"title": title, "body": body, "reporter": reporter, "components": list(components)}
+    def add(self, key, title, body="", labels=("factory",), reporter="rep", components=(), parent="",
+            type_="Story", status="To Do", done=False, points=None):
+        self.issues[key] = {"title": title, "body": body, "reporter": reporter, "components": list(components),
+                            "parent": parent, "type": type_, "status": status, "done": done, "points": points}
         self.labels_[key] = set(labels)
         self.comments_.setdefault(key, [])
+
+    def children(self, key):
+        return [{"key": k, "title": i["title"], "body": i["body"], "status": i["status"], "type": i["type"],
+                 "done": i["done"], "points": i["points"]} for k, i in self.issues.items() if i["parent"] == key]
 
     def queue(self):
         return [{"key": k, "title": v["title"]} for k, v in self.issues.items() if "factory" in self.labels_[k]]
@@ -53,8 +60,9 @@ class FakeTracker:
 
     def issue(self, key):
         i = self.issues[key]
-        return {"key": key, "title": i["title"], "body": i["body"], "type": "Story", "status": "To Do",
-                "labels": sorted(self.labels_[key]), "components": i["components"], "priority": "", "parent": "",
+        return {"key": key, "title": i["title"], "body": i["body"], "type": i["type"], "status": i["status"],
+                "labels": sorted(self.labels_[key]), "components": i["components"], "priority": "",
+                "parent": i["parent"], "points": i["points"],
                 "reporter_id": i["reporter"], "reporter": i["reporter"], "url": f"https://jira/browse/{key}"}
 
     def comments(self, key):
@@ -80,8 +88,9 @@ class FakeTracker:
 
     def create(self, title, body, labels, parent=None, project=None, issue_type=None):
         key = f"{project or 'ABC'}-{100 + len(self.created)}"
-        self.add(key, title, body, labels)
+        self.add(key, title, body, labels, parent=parent or "", type_=issue_type or "Story")
         self.created.append((key, parent))
+        self.types[key] = issue_type
         return key
 
     def url_for(self, key):
