@@ -27,7 +27,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "2.4.0"
+VERSION = "2.5.0"
 MARK = "[factory]"
 
 RUNNING = ("intake", "plan", "spec", "build", "gate", "review", "docs")
@@ -98,6 +98,7 @@ DEFAULTS = {
         "in_review": "factory-in-review",
         "sensitive": "factory-sensitive",
     },
+    "mr_labels": True,
     "models": {"intake": "sonnet", "planner": "opus", "high_risk_builder": "sonnet", "tracker": "haiku",
                "docs_writer": "sonnet"},
     "lanes": {
@@ -170,6 +171,7 @@ PROFILES = {
         "docs": {"changelog": "CHANGELOG.md", "adr_dir": "docs/adr",
                  "confluence": {"space": "YOUR-SPACE", "parent": None}},
         "branch_template": "{key}-{type}/{slug}",
+        "mr_labels": False,
         "title_template": "{key}: {title}",
         "commit_template": "{key}: <short summary>",
         "jira": {
@@ -227,6 +229,12 @@ set -euo pipefail
 echo "factory/checks.sh is not configured yet (FX-UNCONFIGURED)" >&2
 exit 1
 """
+
+
+def rewrite_note(n):
+    """The end of every later-round builder prompt: build.md is the MR description, so it is rewritten whole."""
+    return (f"Then rewrite build.md for round {n}. It is the merge request description: describe the whole "
+            f"change as it now stands against the base, not this round's fixes, and add no per-round sections.")
 
 
 class FxError(Exception):
@@ -1220,7 +1228,7 @@ class GitLabForge:
         mr = self.api("POST", "/merge_requests", {
             "source_branch": branch, "target_branch": base,
             "title": ("Draft: " if draft else "") + title, "description": body,
-            "labels": ",".join(labels), "remove_source_branch": self.remove_source})
+            **({"labels": ",".join(labels)} if labels else {}), "remove_source_branch": self.remove_source})
         return self._norm(mr)
 
     def update(self, iid, title=None, body=None, draft=None, add_labels=()):
@@ -1891,7 +1899,7 @@ class Fx:
             self.escalate(job, f"used all {job['round_limit']} build rounds; last blocker: {why}")
             return
         job["round"] += 1
-        job["build_note"] = note
+        job["build_note"] = f"{note} {rewrite_note(job['round'])}"
         self.move(job, "build", f"round {job['round']}: {why}")
 
     def escalate(self, job, reason):
@@ -2135,7 +2143,8 @@ class Fx:
                 forge.update(found["iid"], title=title, body=body, draft=True)
                 mr = found
             else:
-                mr = forge.create(job["branch"], base, title, body, [self.cfg["labels"]["queue"]], draft=True)
+                mr = forge.create(job["branch"], base, title, body, self.mr_labels(self.cfg["labels"]["queue"]),
+                                  draft=True)
             job["mr"] = {"iid": mr["iid"], "url": mr["url"]}
             self.save(job)
             self.post(job, f"Draft {self.word} opened; the factory is checking and reviewing it.",
@@ -2154,7 +2163,7 @@ class Fx:
         n = job["round"]
         self.next_round(job, f"gate failed in round {n}",
                         f"The gate failed in round {n}: read round-{n}/checks.md (open checks.log only if "
-                        f"you need more), fix the cause, commit, and write build.md for round {n + 1}.")
+                        f"you need more), fix the cause and commit.")
         return None
 
     def _s_review(self, job):
@@ -2177,15 +2186,14 @@ class Fx:
             self.next_round(job, f"changes requested by {', '.join(failing)}",
                             f"Reviewers asked for changes in round {n}: read "
                             + ", ".join(f"round-{n}/review-{r}.md" for r in failing)
-                            + f", address every blocker and major finding, commit, and write build.md for round {n + 1}.")
+                            + ", address every blocker and major finding, and commit.")
             return None
         clash = self.conflicts(job)
         if clash:
             self.next_round(job, "branch conflicts with the base",
                             f"The branch no longer merges cleanly into {self.upstream(job)} "
                             f"(conflicts in: {', '.join(clash[:10])}). Merge {self.upstream(job)} into the "
-                            f"branch (no rebase, no force), resolve, run the checks, commit, and write build.md "
-                            f"for round {n + 1}.")
+                            f"branch (no rebase, no force), resolve, run the checks and commit.")
             return None
         if self.docs_planned(job):
             self.move(job, "docs", "drafting planned documents")
@@ -2219,13 +2227,17 @@ class Fx:
         self.mark_ready(job)
         return None
 
+    def mr_labels(self, *names):
+        """Labels for a merge request, or none when mr_labels is off. Sensitive paths still show in the footer."""
+        return list(names) if self.cfg.get("mr_labels", True) else []
+
     def mark_ready(self, job):
         mr = job["mr"]
         add = [self.cfg["labels"]["in_review"]]
         if job.get("sensitive_touched"):
             add.append(self.cfg["labels"]["sensitive"])
         self.forge_for(job).update(mr["iid"], title=self.mr_title(job), body=self.mr_body(job), draft=False,
-                                   add_labels=add)
+                                   add_labels=self.mr_labels(*add))
         self.move(job, "ready", f"{self.word} {mr['url']}")
         rd = self.jd(job["key"]) / f"round-{job['round']}"
         lines = [f"Ready for human review (round {job['round']}).", "",
@@ -2506,8 +2518,8 @@ class Fx:
         self.label(job, remove=["needs_human", "in_review"])
         job["round_limit"] = job["round"] + int(self.lane_cfg(job).get("max_rounds", 3))
         job["round"] += 1
-        job["build_note"] = (f"The operator gave feedback: read feedback-{k}.md, address it, commit, "
-                             f"and write build.md for round {job['round']}.")
+        job["build_note"] = (f"The operator gave feedback: read feedback-{k}.md, address it and commit. "
+                             + rewrite_note(job["round"]))
         job.pop("escalation", None)
         self.move(job, "build", f"operator feedback, round {job['round']}")
 

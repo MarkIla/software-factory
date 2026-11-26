@@ -300,7 +300,7 @@ class TestHappyPaths(FactoryCase):
         out = self.step(k)
         self.assertTrue(out[-1].startswith("NEXT wait ready"))
         self.assertFalse(self.forge.mrs[1]["draft"])
-        self.assertIn("factory-in-review", self.forge.mrs[1]["labels"])
+        self.assertEqual(self.forge.mrs[1]["labels"], set(), "the work profile puts no labels on MRs")
         self.assertIn(("ABC-1", "ready"), self.tracker.transitions)
         self.assertTrue(any("Ready for human review" in n for _, n in self.forge.notes))
 
@@ -349,6 +349,8 @@ class TestLoops(FactoryCase):
         out = "\n".join(self.step(k))
         self.assertIn("resume=yes", out)
         self.assertIn("read round-1/checks.md", out)
+        self.assertIn("rewrite build.md for round 2", out)
+        self.assertIn("not this round's fixes", out, "build.md is the MR description, never a round log")
         self.assertEqual(self.job(k)["round"], 2)
 
     def test_protected_paths_fail_the_gate(self):
@@ -379,6 +381,8 @@ class TestLoops(FactoryCase):
             self.step(k)
             self.review(k, "code", "CHANGES")
             out = self.step(k)
+            if n == 1:
+                self.assertIn("rewrite build.md for round 2", self.job(k)["build_note"])
         self.assertEqual(self.job(k)["stage"], "needs-human")
         self.assertIn("used all 2 build rounds", self.job(k)["escalation"])
         self.assertIn("factory-needs-human", self.tracker.labels_[k])
@@ -391,8 +395,12 @@ class TestLoops(FactoryCase):
         self.assertTrue(self.forge.mrs[1]["draft"])
         out = "\n".join(self.step(k))
         self.assertIn("read feedback-1.md", out)
+        self.assertIn("rewrite build.md for round 3", out)
 
     def test_sensitive_paths_are_flagged_on_the_mr(self):
+        cfg = json.loads((self.root / "factory/config.json").read_text())
+        cfg["mr_labels"] = True
+        (self.root / "factory/config.json").write_text(json.dumps(cfg))
         k = self.to_build()
         wt = Path(self.job(k)["worktree"])
         (wt / "deploy").mkdir()
@@ -405,6 +413,27 @@ class TestLoops(FactoryCase):
         self.step(k)
         self.assertIn("factory-sensitive", self.forge.mrs[1]["labels"])
         self.assertIn("deploy/prod.yml", self.forge.mrs[1]["body"])
+
+    def test_mr_labels_off_puts_no_labels_on_the_mr(self):
+        cfg = json.loads((self.root / "factory/config.json").read_text())
+        cfg["mr_labels"] = False
+        (self.root / "factory/config.json").write_text(json.dumps(cfg))
+        self.assertFalse(fx.PROFILES["work"]["mr_labels"], "work MRs carry no factory labels")
+        k = self.to_build()
+        wt = Path(self.job(k)["worktree"])
+        (wt / "deploy").mkdir()
+        (wt / "deploy/prod.yml").write_text("replicas: 2\n")
+        self.build(k)
+        self.step(k)
+        self.assertEqual(self.forge.mrs[1]["labels"], set(), "draft MR opened without labels")
+        self.gate(k)
+        self.step(k)
+        self.review(k, "code")
+        self.step(k)
+        mr = self.forge.mrs[1]
+        self.assertEqual(self.job(k)["stage"], "ready")
+        self.assertEqual(mr["labels"], set(), "marked ready without labels")
+        self.assertIn("Sensitive paths touched: deploy/prod.yml", mr["body"], "the footer still flags them")
 
     def test_conflicts_with_base_send_the_job_back(self):
         k = self.to_build()

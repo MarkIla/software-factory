@@ -64,7 +64,11 @@ through `tail`/`grep`. `selfcheck` already trims test output.
 ## build.md
 
 build.md becomes the merge request description, so write it for a human
-reviewer. Header lines first, then a blank line:
+reviewer. Every round, rewrite it whole: it describes the change as it now
+stands against the base, as if written once. Don't add "Round N changes"
+sections or a log of what each review asked for; fold fixes into What, How
+and Testing. The factory keeps each round's copy in `round-N/build.md`, and
+your commits record the history. Header lines first, then a blank line:
 
 ```
 STATUS: READY

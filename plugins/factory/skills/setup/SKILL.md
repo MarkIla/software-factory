@@ -93,6 +93,7 @@ Work profile:
 - `jira.approve_writes`: keep `true` (every Jira write waits for approval).
 - `forge`: `gitlab`; `gitlab.host` if self-hosted. GitLab uses `glab` when
   it is logged in, so check `glab auth status`.
+- `mr_labels`: keep `false` (merge requests get no factory labels).
 - `outputs`: `mr_skill: gitlab-mr`, `docs_skill: atlassian-work`,
   `jira_update_format: implementation-update`. Set `ticket_skill` only if the
   user names a ticket-creation skill they use.

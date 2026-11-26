@@ -14,7 +14,8 @@ Where the last session left off: `HANDOFF.md`.
   questions, and end with what comes next. Never ask the owner to run `fx`.
 - At work the build queue is local (`jira.queue: local`, the `work` default):
   the factory never writes labels to the owner's Jira tickets. `jira.jql` is
-  only the scope of what may be queued.
+  only the scope of what may be queued. Work MRs get no labels either
+  (`mr_labels: false`).
 - Models: builder Sonnet; planner and spec-writer Opus; Jira reader and writer
   Haiku; reviewers scale with risk.
 - Work: Jira only through the Atlassian MCP (no API tokens on the machine),
@@ -74,7 +75,7 @@ Where the last session left off: `HANDOFF.md`.
 ## Commands
 
 ```
-cd plugins/factory && python3 -m unittest discover -s tests    # 109 tests, ~80 s on macOS
+cd plugins/factory && python3 -m unittest discover -s tests    # 110 tests, ~80 s on macOS
 claude plugin validate plugins/factory && claude plugin validate .
 ```
 

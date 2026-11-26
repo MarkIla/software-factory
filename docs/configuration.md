@@ -106,6 +106,7 @@ and so on), `{slug}` and `{title}`.
 | `protected_paths` | `factory/**` and the old copied agent files | Builders may not change these; the gate fails if they do |
 | `sensitive_paths` | CI files, migrations, deploy, infra, Terraform, Dockerfiles, `.env` | Allowed, but flagged on the MR for you |
 | `labels` | `factory`, `factory-needs-info`, `factory-needs-human`, `factory-in-review`, `factory-sensitive` | Tracker labels; `queue` (`factory`) is what puts a ticket in the queue |
+| `mr_labels` | `true`; `false` in the `work` profile | Put `queue`, `in_review` and `sensitive` on merge requests. Off, MRs get no labels; sensitive paths still show in the MR description's footer |
 
 ## Workspaces with several repos
 

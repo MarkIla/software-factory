@@ -223,8 +223,10 @@ on a person, or a rejection.
      then creates its stories, which come back through the queue in order.
 4. **Build.** The builder commits in the job's worktree, including the in-repo
    docs the spec planned, and writes `build.md`, which becomes the MR
-   description. `fx` checks the tree is clean and has commits, pushes, and
-   opens a draft MR.
+   description. Each later round rewrites it whole, so the MR always
+   describes the final change; each round's copy stays in
+   `round-N/build.md`. `fx` checks the tree is clean and has commits, pushes,
+   and opens a draft MR.
 5. **Gate.** `fx` runs the repo's checks script. It fails the build if a
    protected path changed, and flags sensitive paths for you. A failure goes
    back to the builder with the log tail, and no reviewer runs.

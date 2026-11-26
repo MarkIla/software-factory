@@ -6,14 +6,18 @@ empty.
 
 ## Where things stand
 
-- **Version 2.4.0** is in this repo (`MarkIla/software-factory`): the plugin,
+- **Version 2.5.0** is in this repo (`MarkIla/software-factory`): the plugin,
   the central plan step, the Jira bridge and outbox, the docs pipeline, and
   the docs in `docs/`. 2.2.0 adds `/factory:vision KEY`: a brief that starts
   from an existing ticket (`fx ticket`) and files onto it. Every skill now
   runs fx itself and ends with a **Next** step for the owner. 2.3.0 makes the
   work queue local: no labels on Jira tickets, `jira.jql` is only the scope.
   2.4.0 builds a Story through its existing subtasks (one merge request
-  each) and proposes the Story for Done once they all merge.
+  each) and proposes the Story for Done once they all merge. 2.4.1: the
+  builder rewrites build.md whole each round, so the MR description shows
+  the final change, not a log of rounds (seen on ssp-backend MR 1106).
+  2.5.0: `mr_labels` (off in the work profile) keeps factory labels off
+  merge requests.
 - **First dry run done (20 November):** the owner ran the sandbox end to end
   on the `personal` profile (vision, plan, run, merged pull request) and
   reports it worked as expected.
@@ -33,7 +37,7 @@ empty.
 
 ## Verified so far
 
-- 109 unit tests pass on macOS (Python 3.13); `claude plugin validate` passes for the plugin and the
+- 110 unit tests pass on macOS (Python 3.13); `claude plugin validate` passes for the plugin and the
   marketplace.
 - `claude plugin install` from a local marketplace works; `fx` and `fx-guard`
   run on the Mac.
